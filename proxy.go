@@ -96,10 +96,12 @@ func (p *Proxy) hostHeader() string {
 }
 
 func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	log.Printf("proxy: handler /proxy/ path=%s", r.URL.String())
 	p.proxyRequest(w, r, true)
 }
 
 func (p *Proxy) ServeHTTPCatchAll(w http.ResponseWriter, r *http.Request) {
+	log.Printf("proxy: catch-all path=%s", r.URL.String())
 	p.proxyRequest(w, r, false)
 }
 
@@ -123,6 +125,8 @@ func (p *Proxy) proxyRequest(w http.ResponseWriter, r *http.Request, hasPrefix b
 	backendURL.Host = p.backendHost(path)
 	backendURL.Path = path
 	backendURL.RawQuery = r.URL.RawQuery
+
+	log.Printf("proxy: backend %s %s", r.Method, backendURL.String())
 
 	outReq, err := http.NewRequestWithContext(r.Context(), r.Method, backendURL.String(), r.Body)
 	if err != nil {
@@ -207,7 +211,10 @@ func (p *Proxy) servePortalRoot(w http.ResponseWriter, r *http.Request) {
 	w.Header().Del("Content-Length")
 
 	if loc := w.Header().Get("Location"); loc != "" {
+		log.Printf("proxy: portal redirect → %s", loc)
 		w.Header().Set("Location", p.rewriter.RewriteLocation(loc))
+		w.WriteHeader(resp.StatusCode)
+		return
 	}
 
 	w.WriteHeader(resp.StatusCode)
@@ -215,6 +222,14 @@ func (p *Proxy) servePortalRoot(w http.ResponseWriter, r *http.Request) {
 	ct := resp.Header.Get("Content-Type")
 	if strings.Contains(ct, "text/html") {
 		body, _ := io.ReadAll(resp.Body)
+		log.Printf("proxy: portal HTML (%d bytes)", len(body))
+		if len(body) > 0 {
+			preview := body
+			if len(preview) > 500 {
+				preview = preview[:500]
+			}
+			log.Printf("proxy: portal HTML preview:\n%s", string(preview))
+		}
 		proxyHost := r.Host
 		if h, _, err := net.SplitHostPort(proxyHost); err == nil {
 			proxyHost = h

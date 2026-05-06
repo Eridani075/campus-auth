@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"log"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -164,15 +165,26 @@ var inlineJSVars = []struct {
 
 func (rw *Rewriter) rewriteInlineJS(body []byte, proxyHost string) []byte {
 	for _, r := range inlineJSVars {
+		before := len(body)
 		body = r.pattern.ReplaceAll(body, []byte(r.replace(proxyHost, rw.proxyPort)))
+		after := len(body)
+		if before != after {
+			log.Printf("rewriter: js var matched pattern=%s", r.pattern.String())
+		}
 	}
 	return body
 }
 
 func (rw *Rewriter) rewriteSchemeHTTP(body []byte) []byte {
-	return httpsSchemePattern.ReplaceAllFunc(body, func(match []byte) []byte {
+	before := body
+	body = httpsSchemePattern.ReplaceAllFunc(body, func(match []byte) []byte {
+		log.Printf("rewriter: scheme https→http matched: %s", string(match))
 		return bytes.Replace(match, []byte("https://"), []byte("http://"), 1)
 	})
+	if !bytes.Equal(before, body) {
+		log.Printf("rewriter: scheme rewrite applied on HTML (%d bytes)", len(body))
+	}
+	return body
 }
 
 func itoa(n int) string {

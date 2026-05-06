@@ -60,9 +60,16 @@ func (s *Server) registerRoutes() {
 
 func (s *Server) ListenAndServe() error {
 	addr := fmt.Sprintf(":%d", s.config.Port)
-	s.httpServer = &http.Server{Addr: addr, Handler: s.mux}
+	s.httpServer = &http.Server{Addr: addr, Handler: s.loggingMiddleware(s.mux)}
 	log.Printf("HTTP server listening on %s", addr)
 	return s.httpServer.ListenAndServe()
+}
+
+func (s *Server) loggingMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		log.Printf("http: %s %s (Host: %s, UA: %s)", r.Method, r.URL.String(), r.Host, r.Header.Get("User-Agent"))
+		next.ServeHTTP(w, r)
+	})
 }
 
 func (s *Server) Close() {
