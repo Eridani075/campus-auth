@@ -1,0 +1,11 @@
+config campus-auth general
+	option enabled '1'
+	option port '8080'
+	option interface 'wan'
+	option portal_url 'https://portal.example.edu.cn'
+	option portal_host ''
+	option dns ''
+	option check_url 'http://connect.rom.miui.com/generate_204'
+	option keepalive_url ''
+	option keepalive_interval '300'
+	option user_agent 'Mozilla/5.0 (Linux; OpenWrt; Campus-Auth/1.0) Go-http-client/2.0'

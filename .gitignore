@@ -1,0 +1,5 @@
+/campus-auth
+dist/
+*.ipk
+*.egg-info
+.oget/

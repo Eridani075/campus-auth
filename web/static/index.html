@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campus-Auth</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Campus-Auth</h1>
+    <span class="subtitle">校园网认证代理</span>
+  </header>
+
+  <main>
+    <div class="status-card">
+      <div class="status-indicator" id="statusLed"></div>
+      <div class="status-text">
+        <span id="stateLabel">初始化中...</span>
+        <span class="state-sub" id="stateDetail"></span>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="btnPortal" class="btn btn-primary" onclick="openPortal()">打开认证门户</button>
+      <button id="btnReauth" class="btn btn-secondary" onclick="reconnect()">重新认证</button>
+      <button id="btnSettings" class="btn btn-secondary" onclick="location.href='/settings'">设置</button>
+      <button id="btnLogs" class="btn btn-secondary" onclick="location.href='/logs'">日志</button>
+    </div>
+
+    <div class="info-grid">
+      <div class="info-item">
+        <span class="info-label">接口</span>
+        <span class="info-value" id="infoIface">-</span>
+      </div>
+      <div class="info-item">
+        <span class="info-label">端口</span>
+        <span class="info-value" id="infoPort">-</span>
+      </div>
+      <div class="info-item">
+        <span class="info-label">Portal</span>
+        <span class="info-value" id="infoPortal">-</span>
+      </div>
+      <div class="info-item">
+        <span class="info-label">在线时长</span>
+        <span class="info-value" id="infoUptime">-</span>
+      </div>
+      <div class="info-item">
+        <span class="info-label">最后检测</span>
+        <span class="info-value" id="infoLastCheck">-</span>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+const stateMap = {
+  "init":            { label: "初始化中", color: "#f0ad4e" },
+  "probing":         { label: "探测中",   color: "#f0ad4e" },
+  "auth_required":   { label: "需要认证", color: "#d9534f" },
+  "authenticating":  { label: "认证中",   color: "#f0ad4e" },
+  "connected":       { label: "已连接",   color: "#5cb85c" },
+  "disconnected":    { label: "已断开",   color: "#d9534f" },
+  "error":           { label: "错误",     color: "#d9534f" },
+};
+
+async function fetchStatus() {
+  try {
+    const r = await fetch("/api/status");
+    const s = await r.json();
+    updateUI(s);
+  } catch(e) {
+    document.getElementById("stateLabel").textContent = "无法连接";
+  }
+}
+
+function updateUI(s) {
+  const st = stateMap[s.state] || { label: s.state, color: "#999" };
+  document.getElementById("statusLed").style.background = st.color;
+  document.getElementById("stateLabel").textContent = st.label;
+  document.getElementById("infoIface").textContent = s.interface;
+  document.getElementById("infoPort").textContent = s.port;
+  document.getElementById("infoPortal").textContent = new URL(s.portal_url).hostname;
+
+  if (s.uptime) {
+    const h = Math.floor(s.uptime / 3600);
+    const m = Math.floor((s.uptime % 3600) / 60);
+    document.getElementById("infoUptime").textContent = h + "h " + m + "m";
+  }
+  if (s.last_check) {
+    document.getElementById("infoLastCheck").textContent = s.last_check;
+  }
+}
+
+function openPortal() {
+  window.open("/proxy/", "_blank");
+}
+
+async function reconnect() {
+  document.getElementById("stateLabel").textContent = "重新认证中...";
+  await fetch("/api/reconnect", { method: "POST" });
+  setTimeout(fetchStatus, 2000);
+}
+
+fetchStatus();
+setInterval(fetchStatus, 5000);
+</script>
+</body>
+</html>
