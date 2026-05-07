@@ -12,10 +12,11 @@ type Config struct {
 	Port              int    `json:"port"`
 	Interface         string `json:"interface"`
 	PortalURL         string `json:"portal_url"`
-	PortalHost        string `json:"portal_host"`
 	DNS               string `json:"dns"`
+	UserAccount       string `json:"user_account"`
+	UserPassword      string `json:"user_password"`
+	UserMAC           string `json:"user_mac"`
 	CheckURL          string `json:"check_url"`
-	KeepaliveURL      string `json:"keepalive_url"`
 	KeepaliveInterval int    `json:"keepalive_interval"`
 	UserAgent         string `json:"user_agent"`
 	Enabled           bool   `json:"enabled"`
@@ -23,15 +24,15 @@ type Config struct {
 
 func DefaultConfig() *Config {
 	return &Config{
-		Port:              8080,
+		Port:              8888,
 		Interface:         "wan",
-		PortalURL:         "https://portal.example.edu.cn",
-		PortalHost:        "",
-		DNS:               "",
+		PortalURL:         "http://rz.cqc.edu.cn:801",
+		UserAccount:       "",
+		UserPassword:      "",
+		UserMAC:           "000000000000",
 		CheckURL:          "http://connect.rom.miui.com/generate_204",
-		KeepaliveURL:      "",
 		KeepaliveInterval: 300,
-		UserAgent:         "Mozilla/5.0 (Linux; OpenWrt; Campus-Auth/1.0) Go-http-client/2.0",
+		UserAgent:         "Mozilla/5.0 (Linux; OpenWrt; Campus-Auth/2.0) Go-http-client/2.0",
 		Enabled:           true,
 	}
 }
@@ -101,10 +102,11 @@ func SaveConfig(path string, cfg *Config) error {
 	fmt.Fprintf(f, "\toption port '%d'\n", cfg.Port)
 	fmt.Fprintf(f, "\toption interface '%s'\n", cfg.Interface)
 	fmt.Fprintf(f, "\toption portal_url '%s'\n", cfg.PortalURL)
-	fmt.Fprintf(f, "\toption portal_host '%s'\n", cfg.PortalHost)
 	fmt.Fprintf(f, "\toption dns '%s'\n", cfg.DNS)
+	fmt.Fprintf(f, "\toption user_account '%s'\n", cfg.UserAccount)
+	fmt.Fprintf(f, "\toption user_password '%s'\n", cfg.UserPassword)
+	fmt.Fprintf(f, "\toption user_mac '%s'\n", cfg.UserMAC)
 	fmt.Fprintf(f, "\toption check_url '%s'\n", cfg.CheckURL)
-	fmt.Fprintf(f, "\toption keepalive_url '%s'\n", cfg.KeepaliveURL)
 	fmt.Fprintf(f, "\toption keepalive_interval '%d'\n", cfg.KeepaliveInterval)
 	fmt.Fprintf(f, "\toption user_agent '%s'\n", cfg.UserAgent)
 	return nil
@@ -129,14 +131,16 @@ func applyOption(cfg *Config, key, val string) {
 		cfg.Interface = val
 	case "portal_url":
 		cfg.PortalURL = val
-	case "portal_host":
-		cfg.PortalHost = val
 	case "dns":
 		cfg.DNS = val
+	case "user_account":
+		cfg.UserAccount = val
+	case "user_password":
+		cfg.UserPassword = val
+	case "user_mac":
+		cfg.UserMAC = val
 	case "check_url":
 		cfg.CheckURL = val
-	case "keepalive_url":
-		cfg.KeepaliveURL = val
 	case "keepalive_interval":
 		if i, err := strconv.Atoi(val); err == nil && i > 0 {
 			cfg.KeepaliveInterval = i

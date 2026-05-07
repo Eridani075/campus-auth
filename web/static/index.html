@@ -10,7 +10,7 @@
 <div id="app">
   <header>
     <h1>Campus-Auth</h1>
-    <span class="subtitle">校园网认证代理</span>
+    <span class="subtitle">校园网认证</span>
   </header>
 
   <main>
@@ -23,8 +23,7 @@
     </div>
 
     <div class="actions">
-      <button id="btnPortal" class="btn btn-primary" onclick="openPortal()">打开认证门户</button>
-      <button id="btnReauth" class="btn btn-secondary" onclick="reconnect()">重新认证</button>
+      <button id="btnLogin" class="btn btn-primary" onclick="manualLogin()">手动认证</button>
       <button id="btnSettings" class="btn btn-secondary" onclick="location.href='/settings'">设置</button>
       <button id="btnLogs" class="btn btn-secondary" onclick="location.href='/logs'">日志</button>
     </div>
@@ -39,8 +38,8 @@
         <span class="info-value" id="infoPort">-</span>
       </div>
       <div class="info-item">
-        <span class="info-label">Portal</span>
-        <span class="info-value" id="infoPortal">-</span>
+        <span class="info-label">WAN IP</span>
+        <span class="info-value" id="infoWanIP">-</span>
       </div>
       <div class="info-item">
         <span class="info-label">在线时长</span>
@@ -51,6 +50,8 @@
         <span class="info-value" id="infoLastCheck">-</span>
       </div>
     </div>
+
+    <div class="auth-error" id="authError" style="display:none"></div>
   </main>
 </div>
 
@@ -61,7 +62,6 @@ const stateMap = {
   "auth_required":   { label: "需要认证", color: "#d9534f" },
   "authenticating":  { label: "认证中",   color: "#f0ad4e" },
   "connected":       { label: "已连接",   color: "#5cb85c" },
-  "disconnected":    { label: "已断开",   color: "#d9534f" },
   "error":           { label: "错误",     color: "#d9534f" },
 };
 
@@ -81,7 +81,7 @@ function updateUI(s) {
   document.getElementById("stateLabel").textContent = st.label;
   document.getElementById("infoIface").textContent = s.interface;
   document.getElementById("infoPort").textContent = s.port;
-  document.getElementById("infoPortal").textContent = new URL(s.portal_url).hostname;
+  document.getElementById("infoWanIP").textContent = s.wan_ip || "-";
 
   if (s.uptime) {
     const h = Math.floor(s.uptime / 3600);
@@ -91,15 +91,27 @@ function updateUI(s) {
   if (s.last_check) {
     document.getElementById("infoLastCheck").textContent = s.last_check;
   }
+
+  const errEl = document.getElementById("authError");
+  if (s.last_auth_error) {
+    errEl.textContent = "认证错误: " + s.last_auth_error;
+    errEl.style.display = "block";
+  } else {
+    errEl.style.display = "none";
+  }
+
+  const btn = document.getElementById("btnLogin");
+  btn.disabled = s.state === "authenticating";
+  btn.textContent = s.state === "authenticating" ? "认证中..." : "手动认证";
 }
 
-function openPortal() {
-  window.open("/proxy/", "_blank");
-}
-
-async function reconnect() {
-  document.getElementById("stateLabel").textContent = "重新认证中...";
-  await fetch("/api/reconnect", { method: "POST" });
+async function manualLogin() {
+  document.getElementById("stateLabel").textContent = "认证中...";
+  document.getElementById("authError").style.display = "none";
+  const btn = document.getElementById("btnLogin");
+  btn.disabled = true;
+  btn.textContent = "认证中...";
+  await fetch("/api/login", { method: "POST" });
   setTimeout(fetchStatus, 2000);
 }
 

@@ -11,6 +11,9 @@ func TestLoadConfig(t *testing.T) {
 	option port '9090'
 	option interface 'wwan'
 	option portal_url 'https://my.school.edu.cn'
+	option user_account ',0,2025041700208'
+	option user_password '531341'
+	option user_mac 'aabbccddeeff'
 	option check_url 'http://example.com/check'
 	option keepalive_interval '120'
 `
@@ -39,6 +42,15 @@ func TestLoadConfig(t *testing.T) {
 	}
 	if cfg.PortalURL != "https://my.school.edu.cn" {
 		t.Errorf("PortalURL = %q, want https://my.school.edu.cn", cfg.PortalURL)
+	}
+	if cfg.UserAccount != ",0,2025041700208" {
+		t.Errorf("UserAccount = %q, want ,0,2025041700208", cfg.UserAccount)
+	}
+	if cfg.UserPassword != "531341" {
+		t.Errorf("UserPassword = %q, want 531341", cfg.UserPassword)
+	}
+	if cfg.UserMAC != "aabbccddeeff" {
+		t.Errorf("UserMAC = %q, want aabbccddeeff", cfg.UserMAC)
 	}
 	if cfg.CheckURL != "http://example.com/check" {
 		t.Errorf("CheckURL = %q, want http://example.com/check", cfg.CheckURL)
@@ -71,7 +83,7 @@ func TestLoadConfig_defaults(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if cfg.Port != 8080 {
-		t.Errorf("Port = %d, want default 8080", cfg.Port)
+	if cfg.Port != 8888 {
+		t.Errorf("Port = %d, want default 8888", cfg.Port)
 	}
 }

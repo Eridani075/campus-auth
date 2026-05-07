@@ -3,8 +3,6 @@ package main
 import (
 	"fmt"
 	"net/http"
-	"net/url"
-	"strings"
 	"sync"
 	"time"
 )
@@ -12,13 +10,12 @@ import (
 type State int
 
 const (
-	StateInit         State = iota // 0
-	StateProbing                   // 1
-	StateAuthRequired              // 2
-	StateAuthenticating            // 3
-	StateConnected                 // 4
-	StateDisconnected              // 5
-	StateError                     // 6
+	StateInit          State = iota
+	StateProbing
+	StateAuthRequired
+	StateAuthenticating
+	StateConnected
+	StateError
 )
 
 var stateNames = [...]string{
@@ -27,7 +24,6 @@ var stateNames = [...]string{
 	"auth_required",
 	"authenticating",
 	"connected",
-	"disconnected",
 	"error",
 }
 
@@ -80,40 +76,34 @@ func (lb *LogBuffer) Entries() []LogEntry {
 }
 
 type Session struct {
-	mu        sync.RWMutex
-	state     State
-	cfg       *Config
-	client    *http.Client
-	jar       *CookieJar
-	proxy     *Proxy
-	stopCh    chan struct{}
-	wakeCh    chan struct{}
-	logBuf    *LogBuffer
-	startAt   time.Time
-	lastCheck time.Time
-	reauthCh  chan struct{}
+	mu          sync.RWMutex
+	state       State
+	cfg         *Config
+	client      *http.Client
+	stopCh      chan struct{}
+	wakeCh      chan struct{}
+	logBuf      *LogBuffer
+	startAt     time.Time
+	lastCheck   time.Time
+	lastAuthErr string
 }
 
 func NewSession(cfg *Config) *Session {
-	jar := NewCookieJar("")
 	resolver := NewResolver(cfg.Interface, cfg.DNS)
 	client := &http.Client{
 		Transport: &http.Transport{
 			DialContext: BoundDialContext(cfg.Interface, resolver),
 		},
+		Timeout: 15 * time.Second,
 	}
-	proxy := NewProxy(cfg, jar)
 	return &Session{
-		state:    StateInit,
-		cfg:      cfg,
-		client:   client,
-		jar:      jar,
-		proxy:    proxy,
-		stopCh:   make(chan struct{}),
-		wakeCh:   make(chan struct{}, 1),
-		logBuf:   NewLogBuffer(200),
-		startAt:  time.Now(),
-		reauthCh: make(chan struct{}, 1),
+		state:   StateInit,
+		cfg:     cfg,
+		client:  client,
+		stopCh:  make(chan struct{}),
+		wakeCh:  make(chan struct{}, 1),
+		logBuf:  NewLogBuffer(200),
+		startAt: time.Now(),
 	}
 }
 
@@ -142,11 +132,8 @@ func (s *Session) sleep(d time.Duration) {
 	}
 }
 
-// --- state machine ---
-
 func (s *Session) tick() {
-	state := s.getState()
-	switch state {
+	switch s.getState() {
 	case StateInit:
 		s.log("info", "initializing, starting probe")
 		s.setState(StateProbing)
@@ -156,22 +143,27 @@ func (s *Session) tick() {
 		s.lastCheck = time.Now()
 		switch s.probeConnectivity() {
 		case ProbeConnected:
-			s.transition(StateConnected, "connectivity OK")
+			s.transition(StateConnected, "already online")
 		case ProbeRedirect:
 			s.transition(StateAuthRequired, "captive portal detected")
 		default:
-			s.transition(StateAuthRequired, "no connectivity, need auth")
+			s.transition(StateAuthRequired, "no internet, need auth")
 		}
 		s.sleep(15 * time.Second)
 
 	case StateAuthRequired:
-		s.sleep(30 * time.Second)
-		s.log("debug", "re-probing while waiting for auth...")
+		s.transition(StateAuthenticating, "starting auto-auth")
+		s.authenticate()
+		s.sleep(10 * time.Second)
+
+	case StateAuthenticating:
+		s.sleep(5 * time.Second)
+		s.log("debug", "waiting for auth to complete...")
 		switch s.probeConnectivity() {
 		case ProbeConnected:
-			s.transition(StateConnected, "connectivity restored during wait")
+			s.transition(StateConnected, "auth successful, now online")
 		default:
-			s.log("debug", "still waiting for authentication")
+			s.transition(StateAuthRequired, "auth may have failed, retrying")
 		}
 
 	case StateConnected:
@@ -186,17 +178,42 @@ func (s *Session) tick() {
 		case ProbeConnected:
 			s.log("debug", "keepalive OK")
 		default:
-			s.transition(StateAuthRequired, "keepalive failed, session may have expired")
+			s.transition(StateAuthRequired, "session expired, re-authenticating")
 		}
 
-	case StateDisconnected:
-		s.log("warn", "disconnected, re-trying...")
-		s.setState(StateProbing)
-
 	case StateError:
-		s.log("error", "error state, restarting...")
+		s.log("error", "error state, restarting in 30s...")
 		s.sleep(30 * time.Second)
-		s.setState(StateInit)
+		s.setState(StateProbing)
+	}
+}
+
+func (s *Session) authenticate() {
+	cfg := s.cfg
+
+	wanIP, err := GetInterfaceIP(cfg.Interface)
+	if err != nil {
+		s.log("error", "cannot detect WAN IP: "+err.Error())
+		s.lastAuthErr = err.Error()
+		return
+	}
+
+	s.log("info", fmt.Sprintf("authenticating as %s from %s", cfg.UserAccount, wanIP))
+
+	result, err := Authenticate(s.client, cfg.PortalURL, cfg.UserAccount, cfg.UserPassword, wanIP, cfg.UserMAC, cfg.UserAgent)
+	if err != nil {
+		s.log("error", "auth request failed: "+err.Error())
+		s.lastAuthErr = err.Error()
+		return
+	}
+
+	if result.Success() {
+		s.log("info", "auth succeeded: "+result.Message)
+		s.lastAuthErr = ""
+	} else {
+		msg := fmt.Sprintf("auth rejected (result=%d): %s", result.Result, result.Message)
+		s.log("error", msg)
+		s.lastAuthErr = msg
 	}
 }
 
@@ -204,8 +221,6 @@ func (s *Session) transition(st State, reason string) {
 	s.log("info", fmt.Sprintf("%s → %s: %s", s.getState(), st, reason))
 	s.setState(st)
 }
-
-// --- connectivity detection ---
 
 func (s *Session) probeConnectivity() ProbeResult {
 	checkURL := s.cfg.CheckURL
@@ -243,14 +258,25 @@ func (s *Session) probeConnectivity() ProbeResult {
 
 	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
 		loc := resp.Header.Get("Location")
-		if loc != "" && !strings.Contains(loc, checkURL) {
+		if loc != "" {
 			return ProbeRedirect
 		}
 	}
 	return ProbeNoNetwork
 }
 
-// --- accessors ---
+func (s *Session) ForceAuth() {
+	s.log("info", "manual auth triggered")
+	s.lastAuthErr = ""
+	s.authenticate()
+	if s.getState() != StateConnected {
+		s.setState(StateProbing)
+		select {
+		case s.wakeCh <- struct{}{}:
+		default:
+		}
+	}
+}
 
 func (s *Session) getState() State {
 	s.mu.RLock()
@@ -285,21 +311,10 @@ func (s *Session) Logs() []LogEntry {
 	return s.logBuf.Entries()
 }
 
-func (s *Session) Client() *http.Client {
-	return s.client
-}
-
-func (s *Session) PortalURL() *url.URL {
-	u, _ := url.Parse(s.cfg.PortalURL)
-	return u
-}
-
-func (s *Session) Proxy() *Proxy {
-	return s.proxy
-}
-
-func (s *Session) RecreateProxy() {
-	s.proxy = NewProxy(s.cfg, s.jar)
+func (s *Session) LastAuthError() string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.lastAuthErr
 }
 
 func (s *Session) log(level, msg string) {
@@ -307,15 +322,11 @@ func (s *Session) log(level, msg string) {
 }
 
 func (s *Session) UpdateConfig(cfg *Config) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.cfg = cfg
-	s.proxy.UpdateConfig(cfg)
-}
-
-func (s *Session) ForceRecheck() {
-	s.log("info", "manual recheck triggered")
-	s.setState(StateProbing)
-	select {
-	case s.wakeCh <- struct{}{}:
-	default:
+	resolver := NewResolver(cfg.Interface, cfg.DNS)
+	s.client.Transport = &http.Transport{
+		DialContext: BoundDialContext(cfg.Interface, resolver),
 	}
 }

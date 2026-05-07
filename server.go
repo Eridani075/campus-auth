@@ -1,16 +1,11 @@
 package main
 
 import (
-	"embed"
 	"encoding/json"
 	"fmt"
-	"io/fs"
 	"log"
 	"net/http"
 )
-
-//go:embed web/static/*
-var staticFiles embed.FS
 
 type Server struct {
 	httpServer *http.Server
@@ -32,13 +27,6 @@ func NewServer(cfg *Config, configPath string, sess *Session) (*Server, error) {
 }
 
 func (s *Server) registerRoutes() {
-	subFS, err := fs.Sub(staticFiles, "web/static")
-	if err != nil {
-		log.Fatalf("static files: %v", err)
-	}
-	fileServer := http.FileServer(http.FS(subFS))
-
-	s.mux.Handle("/static/", fileServer)
 	s.mux.HandleFunc("/{$}", s.serveIndex)
 	s.mux.HandleFunc("/settings", s.serveSettings)
 	s.mux.HandleFunc("/logs", s.serveLogs)
@@ -48,14 +36,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /api/interfaces", s.apiInterfaces)
 	s.mux.HandleFunc("GET /api/config", s.apiGetConfig)
 	s.mux.HandleFunc("POST /api/config", s.apiSaveConfig)
-	s.mux.HandleFunc("POST /api/reconnect", s.apiReconnect)
-
-	s.mux.Handle("/proxy/", http.HandlerFunc(s.proxyHandler))
-	s.mux.HandleFunc("/proxy", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/proxy/", http.StatusMovedPermanently)
-	})
-
-	s.mux.HandleFunc("/", s.catchAllProxy)
+	s.mux.HandleFunc("POST /api/login", s.apiLogin)
 }
 
 func (s *Server) ListenAndServe() error {
@@ -81,28 +62,34 @@ func (s *Server) Close() {
 // --- page handlers ---
 
 func (s *Server) serveIndex(w http.ResponseWriter, r *http.Request) {
-	http.ServeFileFS(w, r, staticFiles, "web/static/index.html")
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Write([]byte(pageIndex))
 }
 
 func (s *Server) serveSettings(w http.ResponseWriter, r *http.Request) {
-	http.ServeFileFS(w, r, staticFiles, "web/static/settings.html")
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Write([]byte(pageSettings))
 }
 
 func (s *Server) serveLogs(w http.ResponseWriter, r *http.Request) {
-	http.ServeFileFS(w, r, staticFiles, "web/static/logs.html")
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Write([]byte(pageLogs))
 }
 
 // --- API handlers ---
 
 func (s *Server) apiStatus(w http.ResponseWriter, r *http.Request) {
+	wanIP, _ := GetInterfaceIP(s.config.Interface)
 	resp := map[string]interface{}{
-		"state":      s.session.GetState().String(),
-		"interface":  s.config.Interface,
-		"port":       s.config.Port,
-		"portal_url": s.config.PortalURL,
-		"check_url":  s.config.CheckURL,
-		"uptime":     s.session.Uptime(),
-		"last_check": s.session.LastCheck(),
+		"state":          s.session.GetState().String(),
+		"interface":      s.config.Interface,
+		"port":           s.config.Port,
+		"portal_url":     s.config.PortalURL,
+		"check_url":      s.config.CheckURL,
+		"wan_ip":         wanIP,
+		"uptime":         s.session.Uptime(),
+		"last_check":     s.session.LastCheck(),
+		"last_auth_error": s.session.LastAuthError(),
 	}
 	writeJSON(w, http.StatusOK, resp)
 }
@@ -125,10 +112,11 @@ func (s *Server) apiGetConfig(w http.ResponseWriter, r *http.Request) {
 		"port":               s.config.Port,
 		"interface":          s.config.Interface,
 		"portal_url":         s.config.PortalURL,
-		"portal_host":        s.config.PortalHost,
 		"dns":                s.config.DNS,
+		"user_account":       s.config.UserAccount,
+		"user_password":      s.config.UserPassword,
+		"user_mac":           s.config.UserMAC,
 		"check_url":          s.config.CheckURL,
-		"keepalive_url":      s.config.KeepaliveURL,
 		"keepalive_interval": s.config.KeepaliveInterval,
 		"user_agent":         s.config.UserAgent,
 		"enabled":            s.config.Enabled,
@@ -150,12 +138,13 @@ func (s *Server) apiSaveConfig(w http.ResponseWriter, r *http.Request) {
 	if incoming.PortalURL != "" {
 		s.config.PortalURL = incoming.PortalURL
 	}
-	s.config.PortalHost = incoming.PortalHost
 	s.config.DNS = incoming.DNS
+	s.config.UserAccount = incoming.UserAccount
+	s.config.UserPassword = incoming.UserPassword
+	s.config.UserMAC = incoming.UserMAC
 	if incoming.CheckURL != "" {
 		s.config.CheckURL = incoming.CheckURL
 	}
-	s.config.KeepaliveURL = incoming.KeepaliveURL
 	if incoming.KeepaliveInterval > 0 {
 		s.config.KeepaliveInterval = incoming.KeepaliveInterval
 	}
@@ -170,29 +159,9 @@ func (s *Server) apiSaveConfig(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "saved"})
 }
 
-func (s *Server) apiReconnect(w http.ResponseWriter, r *http.Request) {
-	s.session.ForceRecheck()
-	writeJSON(w, http.StatusOK, map[string]string{"status": "reconnecting"})
-}
-
-// --- proxy handler ---
-
-func (s *Server) proxyHandler(w http.ResponseWriter, r *http.Request) {
-	px := s.session.Proxy()
-	if px == nil {
-		http.Error(w, "proxy not ready", http.StatusServiceUnavailable)
-		return
-	}
-	px.ServeHTTP(w, r)
-}
-
-func (s *Server) catchAllProxy(w http.ResponseWriter, r *http.Request) {
-	px := s.session.Proxy()
-	if px == nil {
-		http.Error(w, "proxy not ready", http.StatusServiceUnavailable)
-		return
-	}
-	px.ServeHTTPCatchAll(w, r)
+func (s *Server) apiLogin(w http.ResponseWriter, r *http.Request) {
+	s.session.ForceAuth()
+	writeJSON(w, http.StatusOK, map[string]string{"status": "authenticating"})
 }
 
 // --- helpers ---

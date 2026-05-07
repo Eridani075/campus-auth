@@ -74,3 +74,14 @@ header h1 { font-size: 24px; color: #222; margin-bottom: 4px; }
 .log-line .info { color: #0f0; }
 .log-line .warn { color: #ff0; }
 .log-line .error { color: #f00; }
+
+.auth-error {
+  background: #fff3f3; color: #d9534f;
+  padding: 12px; margin-top: 12px;
+  border-radius: 8px; font-size: 13px;
+  text-align: center;
+}
+
+.form-group input[type="password"] {
+  font-family: monospace; letter-spacing: 2px;
+}

@@ -10,7 +10,7 @@
 set -e
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 ARCH="${1:-mipsle}"
-VER="1.0"
+VER="2.0"
 REL="r1"
 NAME="campus-auth"
 OUTDIR="$ROOT/dist"

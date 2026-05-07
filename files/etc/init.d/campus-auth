@@ -15,19 +15,9 @@ start_service() {
 
 	local port
 	local iface
-	local portal_url
-	local check_url
-	local keepalive_url
-	local keepalive_interval
-	local user_agent
 
-	config_get port general port 8080
+	config_get port general port 8888
 	config_get iface general interface wan
-	config_get portal_url general portal_url 'https://portal.example.edu.cn'
-	config_get check_url general check_url 'http://connect.rom.miui.com/generate_204'
-	config_get keepalive_url general keepalive_url ''
-	config_get keepalive_interval general keepalive_interval 300
-	config_get user_agent general user_agent 'Mozilla/5.0 (Linux; OpenWrt; Campus-Auth/1.0) Go-http-client/2.0'
 
 	procd_open_instance
 	procd_set_param command /usr/sbin/campus-auth

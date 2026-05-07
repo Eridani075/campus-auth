@@ -7,8 +7,8 @@ function index()
 end
 
 function action_redirect()
-	local port = tonumber(luci.sys.exec("uci get campus-auth.general.port 2>/dev/null") or "8080")
-	if not port or port < 1 then port = 8080 end
+	local port = tonumber(luci.sys.exec("uci get campus-auth.general.port 2>/dev/null") or "8888")
+	if not port or port < 1 then port = 8888 end
 
 	local host = luci.http.getenv("HTTP_HOST")
 	if host then

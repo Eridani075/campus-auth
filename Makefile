@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=campus-auth
-PKG_VERSION:=1.0
+PKG_VERSION:=2.0
 PKG_RELEASE:=1
 
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
@@ -17,16 +17,16 @@ include $(GOLANG)/golang-package.mk
 define Package/campus-auth
   SECTION:=net
   CATEGORY:=Network
-  TITLE:=Campus Network Web Portal Auth Proxy
+  TITLE:=Campus Network Dr.COM Auth Client
   URL:=https://github.com/eridani/campus-auth
   DEPENDS:=
 endef
 
 define Package/campus-auth/description
-  Campus network web portal authentication proxy for OpenWrt.
-  Uses reverse proxy with URL rewriting to handle captive portal
-  login. Supports configurable network interfaces for wired
-  and wireless authentication scenarios.
+  Campus network Dr.COM authentication client for OpenWrt.
+  Uses direct HTTP GET auth requests to authenticate with
+  Dr.COM captive portals. Detects connectivity state and
+  automatically re-authenticates when needed.
 endef
 
 define Package/campus-auth/conffiles
@@ -35,9 +35,8 @@ endef
 
 define Build/Prepare
 	mkdir -p $(PKG_BUILD_DIR)
-	$(CP) ./go.mod ./go.sum $(PKG_BUILD_DIR)/
+	$(CP) ./go.mod $(PKG_BUILD_DIR)/
 	$(CP) ./*.go $(PKG_BUILD_DIR)/
-	cp -r ./web $(PKG_BUILD_DIR)/
 endef
 
 define Package/campus-auth/install

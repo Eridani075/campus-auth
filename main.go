@@ -10,7 +10,7 @@ import (
 
 func main() {
 	cfgPath := flag.String("config", "/etc/config/campus-auth", "path to UCI config file")
-	port := flag.Int("port", 0, "proxy port (overrides config)")
+	port := flag.Int("port", 0, "listen port (overrides config)")
 	iface := flag.String("interface", "", "auth interface (overrides config)")
 	flag.Parse()
 
@@ -26,7 +26,7 @@ func main() {
 		cfg.Interface = *iface
 	}
 
-	log.Printf("Campus-Auth v0.1 starting")
+	log.Printf("Campus-Auth v2.0 starting")
 	log.Printf("  Listen port: %d", cfg.Port)
 	log.Printf("  Auth interface: %s", cfg.Interface)
 	log.Printf("  Portal URL: %s", cfg.PortalURL)
