@@ -31,14 +31,19 @@ campus-auth 做的事：检测到需要认证 → 获取 WAN 口 IP → 构造 U
 ## 安装
 
 ```bash
-# 编译
-./package-apk.sh amd64   # 根据路由器架构选择: mipsle, arm, arm64, amd64
+# 编译（根据路由器架构选择）
+./package-apk.sh amd64    # OpenWrt 23.x+ (apk)
+./package.sh mipsle       # OpenWrt 22.x- (opkg)
+
+# 可选架构: mipsle, mips, arm, arm64, amd64
 
 # 传到路由器
-scp dist/campus-auth_2.0-r1_x86_64.apk root@192.168.1.1:/tmp/
+scp dist/campus-auth_2.0-r1_*.apk root@192.168.1.1:/tmp/
 
 # 安装
-ssh root@192.168.1.1 'apk add --allow-untrusted /tmp/campus-auth_2.0-r1_x86_64.apk'
+ssh root@192.168.1.1 'apk add --allow-untrusted /tmp/campus-auth_2.0-r1_*.apk'
+# 或 opkg
+ssh root@192.168.1.1 'opkg install /tmp/campus-auth_2.0-1_*.ipk'
 ```
 
 ## 配置
@@ -79,22 +84,42 @@ uci commit campus-auth
 logread -e campus-auth            # 查看日志
 ```
 
-## 依赖
+## 配置项
 
-- OpenWrt 23.x+ (APK) 或 OpenWrt 22.x- (OPKG，用 `package.sh`)
-- Go 1.22+ (仅编译时需要)
+| 选项 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `enabled` | bool | 1 | 是否启用 |
+| `port` | int | 8888 | Web 面板端口 |
+| `interface` | string | wan | 认证网络接口 |
+| `portal_url` | string | — | Dr.COM 认证服务器地址 |
+| `dns` | string | — | DNS 服务器（内网域名解析） |
+| `user_account` | string | — | 学号 |
+| `user_password` | string | — | 校园网密码 |
+| `user_mac` | string | 000000000000 | 上报的 MAC 地址 |
+| `check_url` | string | — | 连通性检测 URL |
+| `keepalive_interval` | int | 300 | 保活检测间隔（秒） |
 
-## 架构
+## 编译依赖
+
+- Go 1.22+
+- upx（可选，压缩二进制）
+
+## 项目结构
 
 ```
-campus-auth (Go binary, ~6MB)
-├── auth.go         认证引擎：URL 构造、JSONP 解析、WAN IP 检测
-├── session.go      状态机：检测 → 认证 → 保活 循环
-├── server.go       HTTP 服务器 + REST API
-├── config.go       UCI 配置文件读写
-├── interface.go    接口绑定 (SO_BINDTODEVICE) + 自定义 DNS
-├── assets.go       Web UI (HTML/CSS/JS 内联)
-└── main.go         入口
+campus-auth/
+├── auth.go          认证引擎（URL 构造、JSONP 解析、IP 检测）
+├── session.go       状态机（检测 → 认证 → 保活 循环）
+├── server.go        HTTP 服务器 + REST API
+├── config.go        UCI 配置文件读写
+├── interface.go     接口绑定 (SO_BINDTODEVICE) + 自定义 DNS
+├── assets.go        Web UI（HTML/CSS/JS 内联）
+├── main.go          入口
+├── files/etc/       OpenWrt 配置文件、init 脚本、uci-defaults
+├── luci/            LuCI 控制器
+├── package-apk.sh   打包脚本（APK，OpenWrt 23.x+）
+├── package.sh       打包脚本（IPK，OpenWrt 22.x-）
+└── tools/mkapk/     APK 打包工具
 ```
 
 ## License
