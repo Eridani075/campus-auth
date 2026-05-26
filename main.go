@@ -26,7 +26,7 @@ func main() {
 		cfg.Interface = *iface
 	}
 
-	log.Printf("Campus-Auth v2.0 starting")
+	log.Printf("Campus-Auth v3.0 starting")
 	log.Printf("  Listen port: %d", cfg.Port)
 	log.Printf("  Auth interface: %s", cfg.Interface)
 	log.Printf("  Portal URL: %s", cfg.PortalURL)

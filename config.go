@@ -32,7 +32,7 @@ func DefaultConfig() *Config {
 		UserMAC:           "000000000000",
 		CheckURL:          "http://connect.rom.miui.com/generate_204",
 		KeepaliveInterval: 300,
-		UserAgent:         "Mozilla/5.0 (Linux; OpenWrt; Campus-Auth/2.0) Go-http-client/2.0",
+		UserAgent:         "Mozilla/5.0 (Linux; OpenWrt; Campus-Auth/3.0) Go-http-client/3.0",
 		Enabled:           true,
 	}
 }

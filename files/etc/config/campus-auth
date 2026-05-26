@@ -9,4 +9,4 @@ config campus-auth general
 	option user_mac '000000000000'
 	option check_url 'http://connect.rom.miui.com/generate_204'
 	option keepalive_interval '300'
-	option user_agent 'Mozilla/5.0 (Linux; OpenWrt; Campus-Auth/2.0) Go-http-client/2.0'
+	option user_agent 'Mozilla/5.0 (Linux; OpenWrt; Campus-Auth/3.0) Go-http-client/3.0'

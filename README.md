@@ -38,12 +38,12 @@ campus-auth 做的事：检测到需要认证 → 获取 WAN 口 IP → 构造 U
 # 可选架构: mipsle, mips, arm, arm64, amd64
 
 # 传到路由器
-scp dist/campus-auth_2.0-r1_*.apk root@192.168.1.1:/tmp/
+scp dist/campus-auth_3.0-r1_*.apk root@192.168.1.1:/tmp/
 
 # 安装
-ssh root@192.168.1.1 'apk add --allow-untrusted /tmp/campus-auth_2.0-r1_*.apk'
+ssh root@192.168.1.1 'apk add --allow-untrusted /tmp/campus-auth_3.0-r1_*.apk'
 # 或 opkg
-ssh root@192.168.1.1 'opkg install /tmp/campus-auth_2.0-1_*.ipk'
+ssh root@192.168.1.1 'opkg install /tmp/campus-auth_3.0-1_*.ipk'
 ```
 
 ## 配置

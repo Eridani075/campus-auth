@@ -13,7 +13,7 @@ if ! uci -q get campus-auth.general >/dev/null; then
 		set campus-auth.general.user_mac='000000000000'
 		set campus-auth.general.check_url='http://connect.rom.miui.com/generate_204'
 		set campus-auth.general.keepalive_interval=300
-		set campus-auth.general.user_agent='Mozilla/5.0 (Linux; OpenWrt; Campus-Auth/2.0) Go-http-client/2.0'
+		set campus-auth.general.user_agent='Mozilla/5.0 (Linux; OpenWrt; Campus-Auth/3.0) Go-http-client/3.0'
 	EOF
 	uci commit campus-auth
 fi
