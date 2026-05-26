@@ -1,12 +1,18 @@
 # Campus-Auth (v3.0)
 
-OpenWrt 校园网 Dr.COM 认证客户端。通过单次 HTTP GET 请求完成自动快速认证，无需通过浏览器手动打开 Portal 页面，并提供一个极其美观、可完全离线加载的 Web 管理面板。
+> [!IMPORTANT]
+> **说明与免责声明**
+> 1. **开发背景**：本项目完全由 AI 编码助手设计、开发、测试与重构。
+> 2. **使用限制**：本项目仅供计算机网络技术研究、个人学术探讨和学习交流使用，不提供任何商业目的支持。
+> 3. **免责条款**：用户在使用本软件时应遵守所在学校及网络服务提供商的相关管理条例。因使用本软件导致的任何账户限制、网络断开或其他直接/间接损失，作者及开发AI均不承担任何责任。
+
+Campus-Auth 是一个专为 OpenWrt 路由器设计的校园网 Dr.COM 自动认证客户端。通过在后台静默运行的轻量级守护进程，代替人工在浏览器中打开 Portal 登录页面的步骤，实现自动检测、登录与掉线重连功能，并内置了一个可完全离线加载的 Web 配置与管理面板。
 
 ---
 
-## 📖 运行原理
+## 🛠️ 工作原理
 
-本客户端旨在模拟校园网 Portal 登录的 HTTP GET 请求：
+本客户端旨在模拟标准的 Dr.COM 登录 HTTP GET 请求：
 
 ```text
 GET http://<PORTAL_IP>:<PORT>/eportal/portal/login
@@ -19,45 +25,45 @@ GET http://<PORTAL_IP>:<PORT>/eportal/portal/login
   &...
 ```
 
-`campus-auth` 守护进程静默运行于后台，执行以下业务循环：
-1. **网络健康监测**：周期性发起轻量级 HTTP 连通性探测。
-2. **零延迟触发**：当检测到网络被重定向（Captive Portal 劫持）时，**0 秒延迟**立刻流转状态机。
-3. **拨号与解析**：自动解析 WAN 口网关 IP，通过底层自定义 Dialer 与绑定的内网 DNS 触发 HTTP 登录。
-4. **极速连通验证**：发送请求后仅等待 **2 秒** 即完成在线检测，使用户在断网后能秒级恢复访问。
-5. **智能频率控制**：仅在认证失败或物理网线断开时启用 10 秒冷却等待，保护路由器 CPU 并防止对网关进行高频无效请求。
+后台 `campus-auth` 进程的运行逻辑如下：
+1. **连通性探测**：定时对指定的检测 URL（如小米或 Google 连通性测试服务）发起轻量级 HTTP 请求。
+2. **状态流转**：当检测到 HTTP 重定向（代表被 captive portal 拦截）或无法连接时，状态机自动流转到待认证状态。
+3. **接口绑定与解析**：获取 WAN 口物理网卡的当前 IP，利用绑定的自定义内网 DNS 进行域名解析。
+4. **提交认证**：发起标准的 HTTP GET 登录请求，并在登录动作后等待 2 秒以使网关路由规则完成更新，随后再次进入探测周期。
+5. **频率限制与保护**：若认证失败或检测到无物理网络连接，状态机将进入 10 秒以上的冷却等待周期，避免频繁尝试对路由器及校园网关造成不必要的开销。
 
 ---
 
-## ✨ v3.0 核心特性
+## 📋 功能特性
 
-- ⚡ **瞬时联网**：深度优化状态机延时，Captive Portal 触发无缝连接，成功登录后验证延迟缩短至 2 秒。
-- 🛡️ **升级防刷配置**：优化 OpenWrt `uci-defaults` 逻辑，软件更新、系统固件升级或重新安装包时**自动保护用户已有配置不丢失**。
-- ⚙️ **优雅资源释放**：通过 `procd` 原生控制进程生命周期，收到标准 `SIGTERM` 信号后安全执行 Go Web 服务和状态机优雅退档，释放绑定资源。
-- 🪵 **系统级日志联动**：状态机日志与系统 `syslog` 完美对接，支持在 SSH 终端通过 `logread -e campus-auth` 查阅完整的历史运行轨迹。
-- 🌐 **高容错网络拨号器**：重构 `BoundDialContext`，将自定义内网 DNS 直接融入底层 `net.Dialer`，原生支持 Happy Eyeballs 双栈快速连接与多网关 IP 轮询及自动连接重试。
-- 🔌 **TCP/HTTP 性能复用**：启用网络探测连接池（HTTP Keep-Alive），极大节省了路由器长久运行下的 CPU 消耗。
-- 🎨 **极致美学 Web 面板**：全新重构的 inline Web UI（不需要任何互联网 CDN 依赖），使用时尚的暗黑极简科技风布局，配有毛玻璃卡片样式以及呼吸外发光 LED 指示灯，支持百分百断网离线完美渲染。
+- **高效运行时**：采用纯 Go 语言编写，不依赖任何第三方运行时或动态链接库，内存占用小。
+- **配置持久化安全**：改进了 `uci-defaults` 初始化策略，系统固件升级、软件包更新或重新安装时，会自动保留现有的用户配置，避免信息丢失。
+- **服务优雅退出**：接入 OpenWrt 的 `procd` 服务进程管理系统，接收到标准的 `SIGTERM` 信号时能优雅释放网络绑定端口与退出状态机。
+- **系统日志集成**：状态机日志与系统的 `syslog` 统一对接，支持通过 `logread -e campus-auth` 实时跟踪服务运行轨迹。
+- **TCP/HTTP 连接复用**：利用 Go 内部的连接池复用机制（HTTP Keep-Alive），显著减少长久运行时频繁网络握手带来的 CPU 消耗。
+- **网络容错拨号器**：重构了网络拨号与解析逻辑，将内网 DNS 绑定到标准 `net.Dialer`，支持网关多 IP 轮询与双栈 Happy Eyeballs 连接容错机制。
+- **极简离线 Web UI**：内置了采用暗黑科技风格设计的管理控制面板。该页面不包含任何外部网络加载资源（如 CDN 字体或图标），使用内联 SVG 矢量图标，确保在断网未认证期间能百分之百在本地正常渲染加载。
 
 ---
 
-## 📦 安装编译
+## 📦 编译与安装
 
-根据路由器的架构选择打包脚本：
+根据您目标路由器的 CPU 架构选择对应的编译与打包脚本：
 
 ```bash
-# 1. 编译与打包
-./package-apk.sh amd64    # OpenWrt 23.x+ (APK 包格式)
+# 1. 执行脚本进行 cross-compile 与打包
+./package-apk.sh amd64    # 适用于 OpenWrt 23.x+ 版本 (APK 格式包)
 # 或
-./package.sh mipsle       # OpenWrt 22.x- (OPKG IPK 包格式)
+./package.sh mipsle       # 适用于 OpenWrt 22.x- 及更早版本 (OPKG IPK 格式包)
 
 # 可选架构: mipsle, mips, arm, arm64, amd64
 
-# 2. 上传到路由器
+# 2. 将编译生成的安装包传输至路由器
 scp dist/campus-auth_3.0-r1_*.apk root@192.168.1.1:/tmp/
 
-# 3. 安装软件
+# 3. 在路由器终端中执行安装命令
 ssh root@192.168.1.1 'apk add --allow-untrusted /tmp/campus-auth_3.0-r1_*.apk'
-# 或安装 ipk 包：
+# 若为旧版 IPK 包：
 # ssh root@192.168.1.1 'opkg install /tmp/campus-auth_3.0-1_*.ipk'
 ```
 
@@ -66,22 +72,22 @@ ssh root@192.168.1.1 'apk add --allow-untrusted /tmp/campus-auth_3.0-r1_*.apk'
 ## ⚙️ 配置说明
 
 ### 1. Web 界面配置
-用浏览器打开 `http://<路由器IP>:8888/`。
+使用浏览器访问 `http://<您的路由器IP>:8888/` 即可打开管理后台。
 
 在配置中心，填写以下基本信息：
 
 | 配置项 | 描述 | 示例值 |
 | :--- | :--- | :--- |
-| **Portal URL** | 校园网 Dr.COM 登录网关的完整地址 | `http://10.0.0.1:801` |
-| **DNS 服务器** | 校园网内网解析 DNS（若无法解析内网域名必填） | `10.0.0.2` |
-| **账号** | 校园网认证上网账号（学号） | `20260001` |
-| **密码** | 校园网认证上网密码 | `your_password` |
-| **认证网络接口** | 路由器拨号连接校园网的物理接口名称 | `wan` |
+| **Portal URL** | 校园网 Dr.COM 认证服务器的登录重定向地址 | `http://10.0.0.1:801` |
+| **DNS 服务器** | 校园网内网 DNS 服务器（若内网认证域名无法解析时必须填写） | `10.0.0.2` |
+| **账号** | 您的校园网登录上网账号（学号） | `20260001` |
+| **密码** | 您的校园网认证上网密码 | `your_password` |
+| **认证网络接口** | 路由器拨号连接校园网的 WAN 物理网口名称 | `wan` |
 
-> 保存更改后，服务会自动进行重载，您也可以在仪表盘中点击「手动认证」触发即时连接。
+> 提示：点击「保存更改」后服务会自动重载配置。您也可以在主仪表盘点击「手动认证」强制触发一次认证流程。
 
 ### 2. 命令行（CLI）配置
-可以通过 UCI 命令行直接编辑配置：
+您也可以在路由器的 SSH 终端中直接通过 UCI 命令进行配置：
 
 ```bash
 uci set campus-auth.general.dns='10.0.0.2'
@@ -95,59 +101,61 @@ service campus-auth restart
 
 ---
 
-## 🛠️ 后台服务管理
+## 💻 服务管理
+
+在路由器 SSH 终端中，可以使用系统标准指令对服务进行管理：
 
 ```bash
 service campus-auth start      # 启动服务
 service campus-auth stop       # 停止服务
 service campus-auth restart    # 重启服务
-service campus-auth enable     # 设置开机自启动
-service campus-auth disable    # 关闭开机自启动
+service campus-auth enable     # 开启开机自启
+service campus-auth disable    # 关闭开机自启
 
-# 实时查看状态机运行日志与拨号轨迹
+# 实时查看后台运行日志
 logread -f -e campus-auth
 ```
 
 ---
 
-## 📝 完整 UCI 配置项定义
+## 📋 UCI 配置项表
 
 | 选项 | 类型 | 默认值 | 说明 |
 | :--- | :--- | :--- | :--- |
-| `enabled` | bool | `1` | 是否启用该服务守护 |
-| `port` | int | `8888` | Web 控制台后台监听端口 |
-| `interface` | string | `wan` | 绑定的校园网网络物理接口 |
-| `portal_url` | string | — | Dr.COM 认证 Portal 服务器地址 |
-| `dns` | string | — | 自定义内网 DNS 解析服务器（IP地址） |
+| `enabled` | bool | `1` | 是否启用该服务后台守护 |
+| `port` | int | `8888` | Web 控制面板后台监听的 HTTP 端口 |
+| `interface` | string | `wan` | 绑定的校园网出口网络物理网卡接口 |
+| `portal_url` | string | — | Dr.COM 认证 Portal 服务器网关地址 |
+| `dns` | string | — | 自定义内网 DNS 解析服务器地址（IPv4） |
 | `user_account` | string | — | 上网学号/账号 |
-| `user_password` | string | — | 上网认证密码 |
-| `user_mac` | string | `000000000000` | 网关校验的 MAC 地址 |
-| `check_url` | string | `http://connect.rom.miui.com/generate_204` | 互联网连通性探测的目标 URL |
+| `user_password` | string | — | 上网登录密码 |
+| `user_mac` | string | `000000000000` | 网关验证所上报的客户端 MAC 地址 |
+| `check_url` | string | `http://connect.rom.miui.com/generate_204` | 互联网连通性探测的测试目标 URL |
 | `keepalive_interval` | int | `300` | 正常在线时的心跳保活检测间隔时间（秒） |
-| `user_agent` | string | *Campus-Auth/3.0* | HTTP 认证时的伪装 User-Agent 头 |
+| `user_agent` | string | *Campus-Auth/3.0* | HTTP 发起认证请求时的伪装 User-Agent 头 |
 
 ---
 
-## 🛠️ 项目文件结构
+## 📁 项目结构
 
 ```text
 campus-auth/
-├── auth.go          # Dr.COM 认证协议封装（URL构造、JSONP响应解析）
-├── session.go       # 零延迟高可靠运行状态机（检测 -> 登录 -> 心跳保活）
-├── server.go        # HTTP 后台管理服务与 REST API 路由
-├── config.go        # 路由器 UCI 配置文件解析及双向持久化读取
-├── interface.go     # 多网关IP容错绑定、Happy Eyeballs 自定义拨号器
-├── assets.go        # Premium 暗黑科技风 Web 控制台（HTML/CSS/SVG 全内联）
-├── main.go          # 程序入口（优雅信号量捕获、资源初始化）
-├── files/etc/       # OpenWrt 初始化脚本、系统配置模板、UCI持久化预设
-├── luci/            # LuCI 服务管理界面路由定义
-├── package-apk.sh   # APK 包自动化生成脚本（适配 OpenWrt 23.x+）
-├── package.sh       # IPK 包自动化生成脚本（适配 OpenWrt 22.x-）
-└── tools/mkapk/     # Go 原生实现的 APK 打包打包辅助工具
+├── auth.go          # 认证协议封装（认证 URL 构造及网关 JSONP 响应提取）
+├── session.go       # 后台状态机循环（负责探测状态、发起登录及心跳保活控制）
+├── server.go        # HTTP 网页管理服务器与相关后端 REST API 定义
+├── config.go        # UCI 配置文件的双向读写与持久化持久化操作
+├── interface.go     # 自定义 Dialer 构造、双栈 Happy Eyeballs 与物理接口绑定
+├── assets.go        # inline Web 管理页面资源（HTML、CSS 及内联 SVG 图标）
+├── main.go          # 主程序入口（初始化配置、状态机及优雅停机信号处理）
+├── files/etc/       # 包含 OpenWrt 启动脚本、UCI 配置预设及初始化 defaults 脚本
+├── luci/            # 包含 LuCI 控制面板路由定义
+├── package-apk.sh   # 自动化生成适配 OpenWrt 23.x+ (APK 格式) 的打包脚本
+├── package.sh       # 自动化生成适配 OpenWrt 22.x- (OPKG IPK 格式) 的打包脚本
+└── tools/mkapk/     # 使用 Go 原生实现的 APK 打包打包辅助工具
 ```
 
 ---
 
-## 📄 开源许可证
+## 📄 许可证
 
 本项目基于 [MIT License](LICENSE) 协议开源。
