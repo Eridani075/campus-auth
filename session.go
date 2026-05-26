@@ -151,22 +151,22 @@ func (s *Session) tick() {
 			s.transition(StateAuthRequired, "captive portal detected")
 		default:
 			s.transition(StateAuthRequired, "no internet, need auth")
+			s.sleep(15 * time.Second)
 		}
-		s.sleep(15 * time.Second)
 
 	case StateAuthRequired:
 		s.transition(StateAuthenticating, "starting auto-auth")
 		s.authenticate()
-		s.sleep(10 * time.Second)
+		s.sleep(2 * time.Second)
 
 	case StateAuthenticating:
-		s.sleep(5 * time.Second)
 		s.log("debug", "waiting for auth to complete...")
 		switch s.probeConnectivity() {
 		case ProbeConnected:
 			s.transition(StateConnected, "auth successful, now online")
 		default:
 			s.transition(StateAuthRequired, "auth may have failed, retrying")
+			s.sleep(10 * time.Second)
 		}
 
 	case StateConnected:

@@ -57,18 +57,9 @@ func NewResolver(iface, dnsServer string) *net.Resolver {
 }
 
 func BoundDialContext(iface string, resolver *net.Resolver) func(ctx context.Context, network, addr string) (net.Conn, error) {
-	dialer := &net.Dialer{Control: bindControl(iface)}
-	return func(ctx context.Context, network, addr string) (net.Conn, error) {
-		host, port, err := net.SplitHostPort(addr)
-		if err != nil {
-			return nil, err
-		}
-		if resolver != nil {
-			ips, err := resolver.LookupHost(ctx, host)
-			if err == nil && len(ips) > 0 {
-				addr = net.JoinHostPort(ips[0], port)
-			}
-		}
-		return dialer.DialContext(ctx, network, addr)
+	dialer := &net.Dialer{
+		Control:  bindControl(iface),
+		Resolver: resolver,
 	}
+	return dialer.DialContext
 }
