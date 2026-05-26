@@ -31,9 +31,6 @@ start_service() {
 	procd_close_instance
 }
 
-stop_service() {
-	killall -9 campus-auth 2>/dev/null || true
-}
 
 service_triggers() {
 	procd_add_reload_trigger "campus-auth"

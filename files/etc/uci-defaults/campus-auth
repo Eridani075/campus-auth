@@ -1,21 +1,22 @@
 #!/bin/sh
 
-uci -q batch <<-EOF >/dev/null
-	delete campus-auth.general
-	set campus-auth.general=campus-auth
-	set campus-auth.general.enabled=1
-	set campus-auth.general.port=8888
-	set campus-auth.general.interface=wan
-	set campus-auth.general.portal_url='http://rz.cqc.edu.cn:801'
-	set campus-auth.general.dns=''
-	set campus-auth.general.user_account=''
-	set campus-auth.general.user_password=''
-	set campus-auth.general.user_mac='000000000000'
-	set campus-auth.general.check_url='http://connect.rom.miui.com/generate_204'
-	set campus-auth.general.keepalive_interval=300
-	set campus-auth.general.user_agent='Mozilla/5.0 (Linux; OpenWrt; Campus-Auth/2.0) Go-http-client/2.0'
-EOF
-
-uci commit campus-auth
+if ! uci -q get campus-auth.general >/dev/null; then
+	uci -q batch <<-EOF >/dev/null
+		set campus-auth.general=campus-auth
+		set campus-auth.general.enabled=1
+		set campus-auth.general.port=8888
+		set campus-auth.general.interface=wan
+		set campus-auth.general.portal_url='http://rz.cqc.edu.cn:801'
+		set campus-auth.general.dns=''
+		set campus-auth.general.user_account=''
+		set campus-auth.general.user_password=''
+		set campus-auth.general.user_mac='000000000000'
+		set campus-auth.general.check_url='http://connect.rom.miui.com/generate_204'
+		set campus-auth.general.keepalive_interval=300
+		set campus-auth.general.user_agent='Mozilla/5.0 (Linux; OpenWrt; Campus-Auth/2.0) Go-http-client/2.0'
+	EOF
+	uci commit campus-auth
+fi
 
 exit 0
+

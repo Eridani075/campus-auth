@@ -2,7 +2,10 @@ package main
 
 import (
 	"fmt"
+	"io"
+	"log"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 )
@@ -243,12 +246,11 @@ func (s *Session) probeConnectivity() ProbeResult {
 		},
 		Timeout: 10 * time.Second,
 	}
-	defer client.CloseIdleConnections()
-
 	resp, err := client.Do(req)
 	if err != nil {
 		return ProbeNoNetwork
 	}
+	io.Copy(io.Discard, resp.Body)
 	resp.Body.Close()
 
 	switch resp.StatusCode {
@@ -319,6 +321,7 @@ func (s *Session) LastAuthError() string {
 
 func (s *Session) log(level, msg string) {
 	s.logBuf.Append(level, msg)
+	log.Printf("[%s] %s", strings.ToUpper(level), msg)
 }
 
 func (s *Session) UpdateConfig(cfg *Config) {
