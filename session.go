@@ -225,6 +225,39 @@ func (s *Session) transition(st State, reason string) {
 	s.setState(st)
 }
 
+func isCaptivePortal(statusCode int, body, checkURL, portalURL string) bool {
+	// 1. If it's a 204 check URL but returned 200, it's hijacked
+	if strings.Contains(checkURL, "generate_204") && statusCode == http.StatusOK {
+		return true
+	}
+
+	// 2. If body contains standard HTML tags of a login portal
+	lowerBody := strings.ToLower(body)
+	if strings.Contains(lowerBody, "<html") ||
+		strings.Contains(lowerBody, "<title") ||
+		strings.Contains(lowerBody, "eportal") ||
+		strings.Contains(lowerBody, "portal") {
+		return true
+	}
+
+	// 3. If it contains the portal URL's host or domain
+	host := portalURL
+	if idx := strings.Index(host, "://"); idx != -1 {
+		host = host[idx+3:]
+	}
+	if idx := strings.Index(host, "/"); idx != -1 {
+		host = host[:idx]
+	}
+	if idx := strings.Index(host, ":"); idx != -1 {
+		host = host[:idx]
+	}
+	if host != "" && strings.Contains(lowerBody, strings.ToLower(host)) {
+		return true
+	}
+
+	return false
+}
+
 func (s *Session) probeConnectivity() ProbeResult {
 	checkURL := s.cfg.CheckURL
 	if checkURL == "" {
@@ -250,11 +283,26 @@ func (s *Session) probeConnectivity() ProbeResult {
 	if err != nil {
 		return ProbeNoNetwork
 	}
-	io.Copy(io.Discard, resp.Body)
-	resp.Body.Close()
+	defer resp.Body.Close()
 
-	switch resp.StatusCode {
-	case http.StatusNoContent, http.StatusOK:
+	// Read a small snippet of the body to inspect for hijacking
+	buf := make([]byte, 1024)
+	n, _ := io.ReadAtLeast(resp.Body, buf, 0)
+	bodyStr := string(buf[:n])
+
+	// Drain the remaining body to allow connection reuse
+	io.Copy(io.Discard, resp.Body)
+
+	// Detect captive portal hijack
+	if isCaptivePortal(resp.StatusCode, bodyStr, checkURL, s.cfg.PortalURL) {
+		return ProbeRedirect
+	}
+
+	if resp.StatusCode == http.StatusNoContent {
+		return ProbeConnected
+	}
+
+	if resp.StatusCode == http.StatusOK {
 		return ProbeConnected
 	}
 
